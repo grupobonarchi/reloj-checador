@@ -483,7 +483,7 @@ function vHoy(){
   const out = [h("div",{class:"eyebrow",style:"margin-top:6px"}, fmtFechaLarga(new Date())), h("h2",{},"Tablero de hoy")];
   const todos = activos().map(e => ({e, ...estadoHoy(e)}));
   if (!todos.length){ out.push(h("div",{class:"card empty"}, h("b",{},"Sin personal"),"Da de alta a cada persona en la pestaña Personal.")); root.replaceChildren(...out); return; }
-  const lugarDe = x => x.r.lug?.id || x.e.lugarId;
+  const lugarDe = x => x.e.lugarId || x.r.lug?.id;
   const est = S.hoyFiltro ? todos.filter(x => lugarDe(x) === S.hoyFiltro) : todos;
   const cnt = c => est.filter(x => x.color === c).length;
   const presentes = est.filter(x => x.r.marcas.length).length;
@@ -583,7 +583,7 @@ function calcularFilas(dias, a, b){
   const hoyK = keyOf(new Date());
   const fechas = []; for (let d = parseKey(a); keyOf(d) <= b; d.setDate(d.getDate()+1)) fechas.push(keyOf(d));
   const emps = S.empleados.filter(e => (e.activo !== false || dias[e.id]) && (!S.rep.pago || e.pago === S.rep.pago));
-  return emps.filter(e => !S.rep.lugar || e.lugarId === S.rep.lugar || Object.values(dias[e.id]||{}).some(x => x.marcas.some(m => m.lugarId === S.rep.lugar)))
+  return emps.filter(e => !S.rep.lugar || e.lugarId === S.rep.lugar)
     .map(e => {
       let min = 0, esp = 0, trab = 0, ret = 0, retMin = 0, faltas = 0, sinSal = 0, fuera = 0, sinRep = 0; const detalle = []; const porSemana = {};
       const alta = e.creadoEn ? keyOf(new Date(e.creadoEn)) : "0000";
@@ -749,7 +749,7 @@ function editarEmpleado(e){
     if (pin && !/^\d{4,6}$/.test(pin)){ toast("El PIN debe ser de 4 a 6 números."); return; }
     if (!e && !pin){ toast("Ponle un PIN para que pueda checar."); return; }
     const d = { numero:Number(val("eNum")), nombre:val("eNombre").trim(), puesto:val("ePuesto").trim(), empresa:val("eEmp"), lugar_id:val("eLug")||null, pago:val("ePago"),
-      activo:document.getElementById("eAct").checked, requiere_reporte:document.getElementById("eRep").checked, horario_propio:hpOn, turnos: hpOn ? turnos : [], sin_extra:document.getElementById("eSinExtra").checked, encargado:document.getElementById("eEnc").checked };
+      activo:document.getElementById("eAct").checked, horario_propio:hpOn, turnos: hpOn ? turnos : [], sin_extra:document.getElementById("eSinExtra").checked };
     if (!d.numero || d.numero < 1){ toast("Pon un número de empleado."); return; }
     if (!d.nombre){ toast("Escribe el nombre."); return; }
     if (!d.lugar_id){ toast("Elige dónde trabaja."); return; }
@@ -767,12 +767,11 @@ function editarEmpleado(e){
     h("label",{},"Empresa", h("select",{id:"eEmp"}, EMPRESAS.map(x => { const o = h("option",{value:x}, x); if (x===(e?.empresa||EMPRESAS[2])) o.selected = true; return o; }))),
     h("label",{},"Trabaja en", h("select",{id:"eLug"}, h("option",{value:""},"Elige"), lugaresActivos().map(l => { const o = h("option",{value:l.id}, `${tipoLbl(l.tipo)} · ${l.nombre}`); if (l.id===e?.lugarId) o.selected = true; return o; }))),
     h("label",{},"Se le paga", h("select",{id:"ePago"}, [["semanal","Por semana"],["quincenal","Por quincena"]].map(([v,t]) => { const o = h("option",{value:v}, t); if (v===(e?.pago||"semanal")) o.selected = true; return o; }))),
-    h("label",{class:"chk"}, h("input",{type:"checkbox",id:"eEnc",checked:!!e?.encargado}), "Es residente o encargado (puede checar a otros)"),
-    h("label",{class:"chk"}, h("input",{type:"checkbox",id:"eRep",checked:e ? e.requiereReporte !== false : true}), "Debe subir reporte diario con foto"),
+    h("p",{class:"small muted",style:"margin:0"}, e?.encargado ? "Es encargado: puede checar a otras personas." : "Todos suben su reporte diario con foto. Quién es encargado lo define la dirección."),
     h("fieldset",{}, h("legend",{},"Horario"),
       h("label",{class:"chk"}, h("input",{type:"checkbox",id:"eHpOn",checked:!!e?.horarioPropio,onchange:ev=>{ document.getElementById("eHpBox").hidden = !ev.target.checked; }}), "Tiene horario propio (velador u otro turno)"),
       h("div",{id:"eHpBox",class:"stack",hidden:!e?.horarioPropio},
-        h("div",{class:"row"}, h("span",{class:"small muted"},"Llenar con:"), Object.values(PRESETS).map(pr => h("button",{class:"chip",type:"button",onclick:()=>{ for (let dia=0; dia<7; dia++){ const t = pr.turnos.find(x=>x.dia===dia); document.getElementById("tOn"+dia).checked = !!t; if (t){ document.getElementById("tE"+dia).value = t.entrada; document.getElementById("tS"+dia).value = t.salida; document.getElementById("tD"+dia).value = String(t.despues); } } document.getElementById("eSinExtra").checked = true; document.getElementById("eRep").checked = false; }}, pr.nombre))),
+        h("div",{class:"row"}, h("span",{class:"small muted"},"Llenar con:"), Object.values(PRESETS).map(pr => h("button",{class:"chip",type:"button",onclick:()=>{ for (let dia=0; dia<7; dia++){ const t = pr.turnos.find(x=>x.dia===dia); document.getElementById("tOn"+dia).checked = !!t; if (t){ document.getElementById("tE"+dia).value = t.entrada; document.getElementById("tS"+dia).value = t.salida; document.getElementById("tD"+dia).value = String(t.despues); } } document.getElementById("eSinExtra").checked = true; }}, pr.nombre))),
         [1,2,3,4,5,6,0].map(dia => { const t = (e?.turnos||[]).find(x => x.dia === dia);
           return h("div",{style:"display:grid;grid-template-columns:62px 1fr 1fr 1fr;gap:6px;align-items:center"},
             h("label",{class:"chk",style:"gap:6px"}, h("input",{type:"checkbox",id:"tOn"+dia,checked:!!t}), DIAS_CORTOS[dia]),
